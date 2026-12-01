@@ -6,6 +6,7 @@ import { fileURLToPath } from 'url';
 import { parseArgs } from 'node:util';
 import { GoogleGenAI, Type, ThinkingLevel } from '@google/genai';
 import { getDb, initDbIndexes } from './src/server/db';
+import { requireAcademyAccess } from './src/server/academyAccess';
 import { readPacificListing } from './src/server/pacificListing';
 import { readPacificPublicListing } from './src/server/pacificPublicListing';
 import { REPORT_ADVICE_RULE, sanitizeGeneratedAdvice } from './src/server/reportAdvice';
@@ -63,14 +64,12 @@ if (!/^\d+$/.test(configuredPort) || port < 1 || port > 65535) {
 const academy = createAcademy();
 const app = express();
 app.use(academy.express());
-app.use('/api', (req, res, next) => {
+app.get('/api/health', (_req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  if (req.academyService) {
-    res.status(403).json({ code: 'ACCESS_DENIED', error: '本 App 尚未登記外部服務資料介面。' });
-    return;
-  }
-  next();
+  res.json({ status: 'ok' });
 });
+const allowLegacyAccess = process.env.REPORT111_ALLOW_LEGACY_ACCESS === 'true' || (!isProd && !academy.env);
+app.use('/api', requireAcademyAccess(academy, allowLegacyAccess));
 app.get('/api/me', (req, res) => {
   const ctx = req.academy;
   res.json(ctx ? { user: ctx.user, entitlement: ctx.entitlement, env: ctx.env } : null);
@@ -83,17 +82,6 @@ const FALLBACK_AI_MODEL = 'gemini-3.1-flash-lite';
 
 // In-flight deduplication map keyed by requestId
 const inFlightReportGenerations = new Map<string, Promise<any>>();
-
-// Health check endpoint
-app.get('/api/health', (_req: Request, res: Response) => {
-  res.json({
-    status: 'ok',
-    hasApiKey: !!process.env.GEMINI_API_KEY,
-    hasMongoUri: !!process.env.MONGODB_URI,
-    isProd,
-    port,
-  });
-});
 
 // Initialize server-side Gemini client as per @google/genai guidelines
 const apiKey = process.env.GEMINI_API_KEY;
@@ -2628,6 +2616,10 @@ ${feedback || '請依最新物件市場定位重寫，加強數據依據，更�
   }
 });
 
+app.use('/api', (_req, res) => {
+  res.status(404).json({ code: 'NOT_FOUND', error: '找不到 API 路徑。' });
+});
+
 // Setup Vite middleware in dev or static files in production
 async function startServer() {
   if (!isProd) {
@@ -2643,7 +2635,8 @@ async function startServer() {
       : path.resolve(__dirname, 'dist');
 
     console.log(`[Production] Serving static files from: ${clientDistPath}`);
-    app.use(express.static(clientDistPath));
+    app.use('/assets', express.static(path.join(clientDistPath, 'assets')));
+    app.get('/favicon.ico', (_req, res) => res.sendFile(path.join(clientDistPath, 'favicon.ico')));
     app.get('*', (_req: Request, res: Response) => {
       res.sendFile(path.resolve(clientDistPath, 'index.html'));
     });

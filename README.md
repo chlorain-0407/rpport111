@@ -20,6 +20,7 @@
 | `PORT` | 平台注入時沿用。 |
 | `PACIFIC_CHROMIUM_PATH` | 選填。平台已提供相容的 Chromium 時，填入容器內可執行檔的絕對路徑。 |
 | `DISABLE_HMR` | 選填。`true` 會在開發環境關閉 Vite 的熱更新及檔案監看。 |
+| `REPORT111_ALLOW_LEGACY_ACCESS` | 僅供有需要的正式站過渡。設定 `true` 時，保留原有的免登入資料區。上架啟用前移除此設定。 |
 
 機密由伺服器從環境變數讀取。物件與報告資料使用 MongoDB 持久化。截圖僅在當次文字或圖片擷取請求中處理。太平洋房屋網址擷取依賴能在代管容器執行的 Chromium。瀏覽器資料夾用途為暫存。如果瀏覽器無法執行，仍可使用原頁文字或截圖校對。
 
@@ -29,4 +30,4 @@
 
 平台 SDK 已接入，會員資料以平台 user.uuid 分隔。上架登記、公開路徑與刪除資料方式見 [MARKETPLACE.md](MARKETPLACE.md)。
 
-使用 Node.js 20 以上及 npm。以 npm ci 安裝 package-lock.json 鎖定的依賴，再執行 npm run build 及 npm start。會員資料不會自動接收舊的未歸屬資料。
+正式部署使用 Node.js 24 及 npm。以 `npm ci` 安裝鎖定的依賴，接著執行 `npm run build` 和 `npm start`。正式建置預設要求平台會員身分。舊資料保留在原資料區，移轉前須先確認歸屬。
